@@ -1,0 +1,17 @@
+[tool.pytest.ini_options]
+addopts = "--cov=. --cov-report=term-missing"
+norecursedirs = [
+    ".git",
+    ".venv",
+    ".vscode",
+    "build",
+    "dist",
+]
+
+[tool.coverage.run]
+omit = [
+    "tests/*",
+    ".venv/*",
+    "*/site-packages/*",
+    "*__pycache__*",
+]

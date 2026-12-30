@@ -1,0 +1,419 @@
+<!doctype html>
+<!-- Copyright (C) 2026 Lorenzo Boccaccia -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Setup Whisperer Lap Diagnostics</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+
+<body>
+  <div class="page">
+    <header class="header">
+      <div>
+        <p class="kicker">Setup Whisperer</p>
+        <h1>Lap Diagnostics Console</h1>
+      </div>
+      <div class="status">
+        <span>Live DB: records.db</span>
+      </div>
+    </header>
+
+    <section class="controls">
+      <form id="filter-form" method="get">
+        <div class="control-grid">
+          <label class="field">
+            <span>Simulator</span>
+            <select id="simulator" name="simulator">
+              <option value="">Select simulator</option>
+              {% for sim in simulators %}
+              <option value="{{ sim }}" {% if sim==selected_simulator %}selected{% endif %}>
+                {{ sim }}
+              </option>
+              {% endfor %}
+            </select>
+          </label>
+
+          <label class="field">
+            <span>Track</span>
+            <select id="track" name="track" {% if not tracks %}disabled{% endif %}>
+              <option value="">Select track</option>
+              {% for track in tracks %}
+              <option value="{{ track }}" {% if track==selected_track %}selected{% endif %}>
+                {{ track }}
+              </option>
+              {% endfor %}
+            </select>
+          </label>
+
+          <label class="field">
+            <span>Temperature</span>
+            <select id="temperature" name="temperature" {% if not temperature_options %}disabled{% endif %}>
+              <option value="">Select temperature</option>
+              {% for temperature in temperature_options %}
+              <option value="{{ temperature.value }}" {% if temperature.value==selected_temperature %}selected{% endif
+                %}>
+                {{ temperature.label }}
+              </option>
+              {% endfor %}
+            </select>
+          </label>
+
+          <label class="field">
+            <span>Wetness</span>
+            <select id="wetness" name="wetness" {% if not wetness_options %}disabled{% endif %}>
+              <option value="">Select wetness</option>
+              {% for wetness in wetness_options %}
+              <option value="{{ wetness.value }}" {% if wetness.value==selected_wetness %}selected{% endif %}>
+                {{ wetness.label }}
+              </option>
+              {% endfor %}
+            </select>
+          </label>
+        </div>
+
+        <div class="control-grid secondary">
+          <label class="field">
+            <span>Car</span>
+            <select id="car" name="car" {% if not car_options %}disabled{% endif %}>
+              <option value="">Select car</option>
+              {% for car in car_options %}
+              <option value="{{ car.name }}" {% if car.name==selected_car %}selected{% endif %}>
+                {{ car.name }} | {{ car.best_time_label }} | {{ "%.0f"|format(car.max_speed_kph) }} kph
+              </option>
+              {% endfor %}
+            </select>
+          </label>
+
+          <label class="field">
+            <span>Lap Bucket</span>
+            <select id="bucket" name="bucket_id" {% if not bucket_choices %}disabled{% endif %}>
+              <option value="">Select bucket</option>
+              {% for bucket in bucket_choices %}
+              <option value="{{ bucket.rowid }}" {% if bucket.rowid==selected_bucket %}selected{% endif %}>
+                {{ bucket.label }}
+              </option>
+              {% endfor %}
+            </select>
+          </label>
+        </div>
+      </form>
+    </section>
+
+    <section class="summary">
+      <div class="summary-card">
+        <h2>Lap Snapshot</h2>
+        {% if stats %}
+        <div class="summary-grid">
+          <div>
+            <span class="label">Lap time</span>
+            <span class="value">{{ stats.lap_time }}</span>
+          </div>
+          <div>
+            <span class="label">Segments</span>
+            <span class="value">{{ stats.segments }}</span>
+          </div>
+          <div>
+            <span class="label">Frames</span>
+            <span class="value">{{ stats.frames }}</span>
+          </div>
+        </div>
+        {% if plots.track %}
+        <div class="summary-track">
+          <img src="data:image/png;base64,{{ plots.track }}" alt="Track diagram" />
+          {% if player_telemetry_text %}
+          <button type="button" class="telemetry-copy" id="copy-player-telemetry" title="Copy player telemetry">
+            Copy player telemetry
+          </button>
+          <textarea id="player-telemetry-text" class="visually-hidden">{{ player_telemetry_text }}</textarea>
+          {% endif %}
+        </div>
+        {% endif %}
+        {% else %}
+        <p class="muted">Select a lap bucket to load diagnostics.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="charts">
+      <article class="chart-card">
+        <h3>Acceleration Envelope</h3>
+        {% if plots.accel %}
+        <img src="data:image/png;base64,{{ plots.accel }}" alt="Acceleration envelope plot" />
+        {% else %}
+        <p class="muted">Awaiting lap selection.</p>
+        {% endif %}
+      </article>
+
+      <article class="chart-card">
+        <h3>Braking Envelope</h3>
+        {% if plots.brake %}
+        <img src="data:image/png;base64,{{ plots.brake }}" alt="Braking envelope plot" />
+        {% else %}
+        <p class="muted">Awaiting lap selection.</p>
+        {% endif %}
+      </article>
+
+      <article class="chart-card">
+        <h3>Fuel Consumption by Compound</h3>
+        {% if plots.fuel %}
+        <img src="data:image/png;base64,{{ plots.fuel }}" alt="Fuel consumption plot" />
+        {% else %}
+        {% if notes.fuel %}
+        <p class="muted">{{ notes.fuel }}</p>
+        {% else %}
+        <p class="muted">Awaiting lap selection.</p>
+        {% endif %}
+        {% endif %}
+      </article>
+
+      <article class="chart-card">
+        <h3>Lap Time by Tyre Age</h3>
+        {% if plots.lap_time %}
+        <img src="data:image/png;base64,{{ plots.lap_time }}" alt="Lap time plot" />
+        {% else %}
+        {% if notes.lap_time %}
+        <p class="muted">{{ notes.lap_time }}</p>
+        {% else %}
+        <p class="muted">Awaiting lap selection.</p>
+        {% endif %}
+        {% endif %}
+      </article>
+    </section>
+
+    <section class="stints">
+      <div class="stint-card">
+        <h3>Tyre Age Best Laps</h3>
+        {% if not selected_simulator or not selected_track or selected_wetness is none or selected_temperature is none
+        or not selected_car %}
+        <p class="muted">Select simulator, track, temperature, wetness, and car to load tyre-age data.</p>
+        {% else %}
+        {% if tyre_envelopes %}
+        <div class="tyre-envelope">
+          <span class="label">Tyre envelopes</span>
+          <div class="envelope-line">
+            {% for envelope in tyre_envelopes %}
+            <span class="envelope-pill">
+              {{ envelope.compound }} | 98% @ {{ envelope.good_age }} | 95% @ {{ envelope.risk_age }}
+            </span>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+
+        <div class="race-config">
+          <h4>Race session</h4>
+          <div class="race-inputs">
+            <label class="field compact">
+              <span>Race length</span>
+              <div class="input-with-buttons">
+                <button type="button" class="compact" id="race-length-decrease">−</button>
+                <input type="number" id="race-length-input" name="race_length_value" min="1" step="0.1"
+                  value="{{ race_length_value if race_length_value is not none else '' }}" form="filter-form" />
+                <button type="button" class="compact" id="race-length-increase">+</button>
+              </div>
+            </label>
+            <label class="field compact">
+              <span>Unit</span>
+              <select id="race-length-unit" name="race_length_unit" form="filter-form" style="min-width: 140px;">
+
+                <option value="laps" {% if race_length_unit=="laps" %}selected{% endif %}>Laps</option>
+                <option value="minutes" {% if race_length_unit=="minutes" %}selected{% endif %}>Minutes</option>
+                <option value="hours" {% if race_length_unit=="hours" %}selected{% endif %}>Hours</option>
+              </select>
+            </label>
+            <label class="field compact">
+              <span>Fuel Multi</span>
+              <input type="number" name="fuel_multiplier" min="0.1" step="0.1" value="{{ fuel_multiplier }}"
+                form="filter-form" style="width: 80px;" />
+            </label>
+            <label class="field compact">
+              <span>Tire Multi</span>
+              <input type="number" name="tire_multiplier" min="0.1" step="0.1" value="{{ tire_multiplier }}"
+                form="filter-form" style="width: 80px;" />
+            </label>
+            <button type="button" class="primary" id="update-strategy-btn" style="margin-top: auto;">Update strategy</button>
+          </div>
+          {% if not selected_bucket %}
+          <p class="muted">Select a lap bucket to compute strategy details.</p>
+          {% elif race_config %}
+          <div class="race-meta">
+            <div>
+              <span class="label">Weather</span>
+              <span class="value">{{ race_config.weather_label }}</span>
+            </div>
+            <div>
+              <span class="label">Race length</span>
+              <span class="value">{{ race_config.length_label }}</span>
+            </div>
+            <div>
+              <span class="label">Computed laps</span>
+              <span class="value">{{ race_config.total_laps }}</span>
+            </div>
+            {% if race_config.fuel_capacity is defined %}
+            <div>
+              <span class="label">Fuel capacity</span>
+              <span class="value">{{ race_config.fuel_capacity }} L</span>
+            </div>
+            {% endif %}
+            <div>
+              <span class="label">Lap time basis</span>
+              <span class="value">{{ race_config.lap_time_basis }}</span>
+            </div>
+          </div>
+          {% else %}
+          {% if race_weather_label %}
+          <div class="race-meta">
+            <div>
+              <span class="label">Weather</span>
+              <span class="value">{{ race_weather_label }}</span>
+            </div>
+          </div>
+          {% endif %}
+          <p class="muted">Set a race length to compute a strategy.</p>
+          {% endif %}
+        </div>
+
+        <div class="strategy-card">
+          <div class="strategy-content">
+            <!-- Dynamic Strategy Panels -->
+            {% if strategies is iterable and strategies %}
+            {% for strategy in strategies %}
+            <div class="strategy-panel">
+              <div class="strategy-header">
+                <h4>{{ strategy.name }}</h4>
+                <div class="strategy-params">
+                  <span>Fuel saving: {{ strategy.fuel_saving_label }}</span>
+                  <span>Pace: {{ strategy.pace_label }}</span>
+                  <span>Tyre mode: {{ strategy.tyre_mode_label }}</span>
+                </div>
+              </div>
+              <div class="strategy-summary">
+                <div><span class="label">Pit stops</span><span class="value">{{ strategy.pit_stops }}</span></div>
+                <div><span class="label">Total laps</span><span class="value">{{ strategy.total_laps }}</span></div>
+                <div><span class="label">Projected time</span><span class="value strategy-total-time">{{
+                    strategy.total_time }}</span></div>
+                {% if race_config.total_time_formatted is defined %}
+                <div><span class="label">Race duration</span><span class="value">{{ race_config.total_time_formatted
+                    }}</span></div>
+                {% endif %}
+                {% if strategy.total_time_seconds_uncapped is defined and race_config.total_seconds is defined %}
+                {% set overrun = strategy.total_time_seconds_uncapped - race_config.total_seconds %}
+                {% if overrun > 0 %}
+                <div><span class="label">Overrun</span><span class="value overrun">+{{ overrun | round(1) }}s</span>
+                </div>
+                {% endif %}
+                {% endif %}
+              </div>
+              <div class="table-wrap">
+                <table class="strategy-table">
+                  <thead>
+                    <tr>
+                      <th>Stint</th>
+                      <th>Compound</th>
+                      <th>Laps</th>
+                      <th>Start fuel (L)</th>
+                      <th>Fuel/lap (L)</th>
+                      <th>Avg lap</th>
+                      <th>Stint time</th>
+                      <th>Tyre cliff</th>
+                      <th>Fuel max laps</th>
+                      <th>Max stint laps</th>
+                      <th>Time in pit</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for stint in strategy.stints %}
+                    <tr>
+                      <td>{{ stint.index }}</td>
+                      <td>{{ stint.compound }}</td>
+                      <td>{{ stint.laps }}</td>
+                      <td>{{ stint.start_fuel }}</td>
+                      <td>{{ stint.fuel_per_lap }}</td>
+                      <td>{{ stint.avg_lap_time }}</td>
+                      <td>{{ stint.stint_time }}</td>
+                      <td>{{ stint.tyre_cliff }}</td>
+                      <td>{{ stint.fuel_max_laps }}</td>
+                      <td>{{ stint.max_stint_laps }}</td>
+                      <td>{{ stint.pit_time }}</td>
+                    </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+                {% if strategy.mid_age_note %}
+                <p class="strategy-note">{{ strategy.mid_age_note }}</p>
+                {% endif %}
+              </div>
+            </div>
+            {% endfor %}
+            {% elif notes.strategy %}
+            <p class="strategy-error">{{ notes.strategy }}</p>
+            {% else %}
+            <p class="muted">No strategy computed yet.</p>
+            {% endif %}
+          </div>
+        </div>
+
+        {% if best_laps %}
+        <div class="table-wrap">
+          <table class="stint-table">
+            <thead>
+              <tr>
+                <th>Compound</th>
+                <th>Tyre age</th>
+                <th>Lap time</th>
+                <th>Valid</th>
+                <th>Fuel used (L)</th>
+                <th>Fuel/lap (L)</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for lap in best_laps %}
+              <tr>
+                <td>{{ lap.compound }}</td>
+                <td>{{ lap.tyre_age_label }}</td>
+                <td>{{ lap.lap_time }}</td>
+                <td>{{ lap.valid }}</td>
+                <td>{{ lap.fuel_used }}</td>
+                <td>{{ lap.fuel_per_lap }}</td>
+                <td>
+                  <form action="{{ url_for('delete_lap_boundary') }}" method="post" class="delete-form">
+                    <input type="hidden" name="boundary_id" value="{{ lap.id }}" />
+                    <input type="hidden" name="simulator" value="{{ selected_simulator }}" />
+                    <input type="hidden" name="track" value="{{ selected_track }}" />
+                    <input type="hidden" name="temperature" value="{{ selected_temperature }}" />
+                    <input type="hidden" name="wetness" value="{{ selected_wetness }}" />
+                    <input type="hidden" name="car" value="{{ selected_car }}" />
+                    <button type="submit" class="delete-btn" title="Delete this lap boundary">✕</button>
+                  </form>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p class="muted">No tyre-age lap data for this combination.</p>
+        {% endif %}
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="controls">
+      <div class="button-group">
+        <button type="button" class="danger" id="delete-bucket" data-delete-url="{{ url_for('delete_lap_bucket') }}" {% if not selected_bucket
+          %}disabled{% endif %}>
+          Delete Bucket
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+
+</html>
