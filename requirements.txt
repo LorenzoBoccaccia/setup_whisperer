@@ -1,0 +1,18 @@
+Flask==3.0.3
+matplotlib==3.8.4
+numpy==2.2.4
+ormsgpack==1.9.1
+psutil==7.0.0
+pydantic==2.11.2
+pyarrow==21.0.0
+pygame==2.6.1
+pytest==8.4.1
+# VoxRT Linnet 35M (Apache-2.0): CPU neural TTS with a built-in Rust text normalizer.
+# Upstream publishes wheels for Linux and Apple-silicon macOS; Windows builds from
+# the pinned v0.4.0 commit (requires Rust >= 1.85 and the VS C++ Build Tools).
+linnet-tts==0.4.0 ; sys_platform != "win32"
+linnet-tts @ https://github.com/VoxRT/LinnetTTS/archive/cdb88d37777306f688537723935fc93ec816625c.tar.gz#subdirectory=bindings/python ; sys_platform == "win32"
+yappi==1.6.10
+pyperclip==1.11.0
+hypothesis>=6.0.0
+pytest-cov>=4.1.0
